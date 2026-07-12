@@ -96,3 +96,58 @@ Copy-Item "build\MiguelMusicAssistant_artefacts\Release\Standalone\Miguel Music 
 - `Source/ImportedSampleList.h/.cpp`
 - `Source/PianoRollView.h/.cpp`
 - `Source/MixAnalyzerComponent.h/.cpp`
+
+---
+
+## Auditoría DAW (12/07/2026)
+
+### Arquitectura actual
+
+- **Audio RT:** `PluginProcessor::processBlock` → transport sample → EQ sección → suma → MIDI preview (sine synth) → `GrooveEngine` → `BroncoPianoEngine` → analizador (FIFO + atomics).
+- **UI:** `PluginEditor.cpp` (~2010 líneas) monolito con 6 pestañas; componentes extraídos parcialmente (LookAndFeel, PianoRoll, EQ gráfico, analizador, lista samples).
+- **Motores:** `GrooveEngine` (8×256 steps), `BroncoPianoEngine` (128 notas), `SectionEqBank` (5 secciones × 7 bandas).
+- **Persistencia:** `getStateInformation` / `setStateInformation` son stubs (solo versión `"0.2.0"`).
+- **Samples:** decode completo a RAM (`LoadedAudioSample`); sin caché compartida ni streaming.
+- **Externo:** Python (`generar_acordes.py`, generación piano Bronco); rutas hardcodeadas a `C:\Users\MIGUEL\...`.
+
+### Deuda técnica principal
+
+1. Sin persistencia de sesión / proyecto.
+2. `PluginEditor` god class (UI + DSP offline + Python + layout).
+3. GrooveEngine procesa sample-a-sample con locks en audio thread.
+4. Samples duplicados en RAM sin límite.
+5. Rutas absolutas hardcodeadas (no portable).
+6. Sin APVTS / automatización.
+7. Sin Undo/Redo.
+8. Piano roll solo lectura.
+9. `MixAnalyzerComponent` repinta en cada bloque de audio.
+
+### Roadmap priorizado (una mejora a la vez)
+
+| Prioridad | Mejora | Riesgo | Impacto | Dificultad |
+|-----------|--------|--------|---------|------------|
+| **P0-1** | Persistencia sesión (`ValueTree`) | Crítico | Muy alto | Media-Alta |
+| **P0-2** | Optimizar GrooveEngine (bloques, sin TryLock RT) | Alto | Muy alto | Media |
+| **P0-3** | Caché LRU de samples + límite RAM | Alto | Alto | Media-Alta |
+| **P1-4** | `AppPaths` / configuración centralizada | Alto | Alto | Baja |
+| **P1-5** | Throttle analizador mezcla (repaint 30 Hz) | Medio | Medio | Baja |
+| **P1-6** | APVTS para parámetros | Medio | Alto | Media |
+| **P2-7** | Dividir editor por pestaña | Medio | Mantenibilidad | Media |
+| **P2-8** | Undo/Redo grid + EQ | Medio | Alto UX | Media-Alta |
+| **P2-9** | Atajos de teclado | Bajo | Medio | Baja |
+| **P2-10** | Piano roll editable | Bajo | Alto | Alta |
+
+### Primera mejora propuesta (pendiente de aprobación)
+
+**P0-1 — Persistencia de sesión con `ValueTree`**
+
+MVP: serializar pattern GrooveEngine, BPM, loop, gains, EQ por pista, `SectionEqBank`, settings Generador, lista paths de samples importados. Autosave opcional en `%AppData%/Miguel Music Assistant/Sessions/`.
+
+Archivos estimados: `SessionState.h/.cpp`, `PluginProcessor.cpp/h`, cambios menores en `PluginEditor.cpp`.
+
+### Lo que NO tocar sin motivo
+
+- FIFO analizador audio→UI.
+- Separación processor / engines.
+- Componentes UI reutilizables ya extraídos.
+- Export WAV offline funcional.
