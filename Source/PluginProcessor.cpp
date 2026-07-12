@@ -102,8 +102,13 @@ void MiguelMusicAssistantAudioProcessor::prepareToPlay(double sampleRate,
         juce::jmax(1, getTotalNumOutputChannels()), samplesPerBlock);
     rmsDb.store(-100.0f);
     peakDb.store(-100.0f);
+    leftRmsDb.store(-100.0f);
+    rightRmsDb.store(-100.0f);
+    leftPeakDb.store(-100.0f);
+    rightPeakDb.store(-100.0f);
     stereoCorrelation.store(1.0f);
     clipped.store(false);
+    analyzerFifo.reset();
 }
 
 void MiguelMusicAssistantAudioProcessor::releaseResources()
@@ -170,6 +175,8 @@ void MiguelMusicAssistantAudioProcessor::processBlock(
     double leftSquares = 0.0;
     double rightSquares = 0.0;
     float peak = 0.0f;
+    float leftPeak = 0.0f;
+    float rightPeak = 0.0f;
 
     for (int sample = 0; sample < samples; ++sample)
     {
@@ -179,6 +186,8 @@ void MiguelMusicAssistantAudioProcessor::processBlock(
         leftRight += left * right;
         leftSquares += left * left;
         rightSquares += right * right;
+        leftPeak = juce::jmax(leftPeak, std::abs(left));
+        rightPeak = juce::jmax(rightPeak, std::abs(right));
         peak = juce::jmax(peak, std::abs(left), std::abs(right));
     }
 
@@ -189,9 +198,56 @@ void MiguelMusicAssistantAudioProcessor::processBlock(
 
     rmsDb.store(juce::Decibels::gainToDecibels(rms, -100.0f));
     peakDb.store(juce::Decibels::gainToDecibels(peak, -100.0f));
+    leftRmsDb.store(juce::Decibels::gainToDecibels(
+        static_cast<float>(std::sqrt(leftSquares / samples)), -100.0f));
+    rightRmsDb.store(juce::Decibels::gainToDecibels(
+        static_cast<float>(std::sqrt(rightSquares / samples)), -100.0f));
+    leftPeakDb.store(juce::Decibels::gainToDecibels(leftPeak, -100.0f));
+    rightPeakDb.store(juce::Decibels::gainToDecibels(rightPeak, -100.0f));
     stereoCorrelation.store(juce::jlimit(-1.0f, 1.0f, correlation));
     if (peak >= 1.0f)
         clipped.store(true);
+
+    int start1 = 0;
+    int size1 = 0;
+    int start2 = 0;
+    int size2 = 0;
+    analyzerFifo.prepareToWrite(
+        samples, start1, size1, start2, size2);
+    const auto copyMono = [&](int destinationStart, int count,
+                              int sourceStart)
+    {
+        for (int index = 0; index < count; ++index)
+        {
+            const auto sourceIndex = sourceStart + index;
+            const auto left = buffer.getSample(0, sourceIndex);
+            const auto right = channels > 1
+                ? buffer.getSample(1, sourceIndex) : left;
+            analyzerBuffer[static_cast<size_t>(destinationStart + index)] =
+                (left + right) * 0.5f;
+        }
+    };
+    copyMono(start1, size1, 0);
+    copyMono(start2, size2, size1);
+    analyzerFifo.finishedWrite(size1 + size2);
+}
+
+int MiguelMusicAssistantAudioProcessor::popAnalyzerSamples(
+    float* destination, int maximumSamples)
+{
+    if (destination == nullptr || maximumSamples <= 0)
+        return 0;
+    int start1 = 0;
+    int size1 = 0;
+    int start2 = 0;
+    int size2 = 0;
+    analyzerFifo.prepareToRead(
+        maximumSamples, start1, size1, start2, size2);
+    std::copy_n(analyzerBuffer.data() + start1, size1, destination);
+    std::copy_n(analyzerBuffer.data() + start2, size2,
+                destination + size1);
+    analyzerFifo.finishedRead(size1 + size2);
+    return size1 + size2;
 }
 
 bool MiguelMusicAssistantAudioProcessor::loadSample(
@@ -225,6 +281,7 @@ void MiguelMusicAssistantAudioProcessor::stopPreviews()
     sampleTransport.setPosition(0.0);
     const juce::ScopedLock lock(previewLock);
     midiPreviewPlaying.store(false);
+    midiPreviewProgress.store(0.0);
     previewSynth.allNotesOff(0, false);
 }
 
@@ -240,6 +297,14 @@ void MiguelMusicAssistantAudioProcessor::startMidiPreview(
     previewSequence.sort();
     previewTempo = juce::jmax(40.0, bpm);
     previewSamplePosition = 0;
+    constexpr double ticksPerQuarter = 960.0;
+    const auto samplesPerTick = activeSampleRate * 60.0
+        / (previewTempo * ticksPerQuarter);
+    const auto lastTimestamp = previewSequence.getEndTime();
+    previewTotalSamples = juce::jmax<juce::int64>(
+        1, static_cast<juce::int64>(
+            std::ceil(lastTimestamp * samplesPerTick)));
+    midiPreviewProgress.store(0.0);
     nextPreviewEvent = 0;
     previewSynth.allNotesOff(0, false);
     midiPreviewPlaying.store(previewSequence.getNumEvents() > 0);
@@ -272,9 +337,13 @@ void MiguelMusicAssistantAudioProcessor::addPreviewMidi(
     }
 
     previewSamplePosition = blockEnd;
+    midiPreviewProgress.store(juce::jlimit(
+        0.0, 1.0, static_cast<double>(previewSamplePosition)
+            / static_cast<double>(previewTotalSamples)));
     if (nextPreviewEvent >= previewSequence.getNumEvents())
     {
         midiPreviewPlaying.store(false);
+        midiPreviewProgress.store(1.0);
         midi.addEvent(juce::MidiMessage::allNotesOff(1), numSamples - 1);
         midi.addEvent(juce::MidiMessage::allNotesOff(2), numSamples - 1);
     }

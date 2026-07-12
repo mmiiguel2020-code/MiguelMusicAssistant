@@ -10,21 +10,49 @@ El código fuente está en:
 
 `C:\Users\MIGUEL\Documents\MiguelMusicAssistant`
 
-## Funciones terminadas
+**Importante:** Si la UI no refleja los cambios recientes, recompilar y copiar el `.exe` a la carpeta de instalación (ver abajo). El video de QA del 12/07/2026 pudo haberse grabado con una build anterior.
+
+## Funciones terminadas (código fuente)
 
 - Generador de acordes y melodías MIDI.
-- Explorador, reproducción, afinación y exportación de samples.
-- Perilla de cambio de tono y medidor de aguja.
+- Importación múltiple, drag-and-drop, reproducción, afinación y exportación de samples.
+- Perilla de cambio de tono y medidor de aguja (`PrecisionRotarySlider`, sensibilidad 10× menor).
 - Efecto Bronco Max.
 - Creador de acordes Bajoquinto normal y bronco.
-- Secuenciador tipo Piano Roll de 8 pistas por 32 pasos.
-- Loops de 8, 16 y 32 pasos.
+- Piano roll MIDI con acordes, melodía, zoom, scroll y playhead (`PianoRollView`).
+- Secuenciador de 8 pistas con grid de 1/4 a 1/64 y hasta 256 pasos.
+- EQ Low/Mid/High independiente por pista, incluida en exportación WAV.
 - Bibliotecas locales de batería.
 - Piano Bajo Sexto Bronco de 37 notas.
 - Grabación, reproducción y exportación WAV.
-- EQ de entrada y salida de 7 bandas por sección.
+- EQ gráfica interactiva de entrada y salida, con 7 bandas por sección (`GraphicEqDisplay`).
 - Volumen y Bronco Max independientes por sección.
-- Tema oscuro azul-violeta y paneles plegables.
+- Tema `MiguelLookAndFeel` con acentos por sección y layouts FlexBox parciales.
+- Medidores VU estéreo, waveform, espectro FFT y correlación en Mezcla (`MixAnalyzerComponent`).
+- Flag `/utf-8` en CMake para MSVC.
+
+## QA validado en video (12/07/2026, ~8 min)
+
+Referencia: `Grabación 2026-07-12 040043.mp4`
+
+### Lo que funciona
+
+| Área | Observación |
+|------|-------------|
+| **Mezcla** | VU L/R, waveform, espectro FFT y correlación responden en tiempo real. Sugerencias de nivel aparecen al reproducir. |
+| **Generador** | Piano roll muestra acordes (púrpura) y melodía (azul). Playhead se mueve al pulsar Escuchar. |
+| **Samples** | Importación múltiple, lista con botón ×, waveform, afinador con aguja y detección de nota/frecuencia. |
+| **Ritmos y Piano** | Carga de samples por pista, grid con pasos activos, scroll horizontal, popup EQ por pista (Low/Mid/High), teclado Bronco responde. |
+| **EQ 7 Bandas** | Curvas entrada/salida, nodos arrastrables sincronizados con sliders. |
+| **Acordes Bajoquinto** | Selectores y reproducción de acordes WAV funcionan. |
+
+### Problemas detectados en la build grabada
+
+1. **Mojibake aún visible en runtime** — Ejemplos: `AnÃ¡lisis`, `CorrelaciÃ³n`, `melodÃ­a`, `grabaciÃ³n`, `TÃ³nica`, `SÃ­ntesis`, bullets `â€¢`. El código fuente ya incluye `/utf-8`; verificar que el ejecutable instalado sea la build recompilada.
+2. **Fondos planos por pestaña** — Verde (Mezcla), azul (Generador), rosa (Ritmos), púrpura (Acordes). Falta unificar hacia el esquema carbón tipo FL Studio en todo el panel de contenido.
+3. **Espacio vacío** — Pestañas Acordes Bajoquinto y partes de Generador/Samples dejan mucho área sin usar; layouts responsivos incompletos.
+4. **Iconos corruptos** — Símbolos `â—¼` / `â˜¼` en headers de sección en lugar de flechas o bullets Unicode.
+5. **Instalación vs build** — Si el `.exe` en `AppData\Local\Programs\` no se actualizó tras compilar, la UI seguirá mostrando la versión anterior.
 
 ## Carpetas importantes
 
@@ -37,21 +65,27 @@ El código fuente está en:
 - Exportaciones:
   `C:\Users\MIGUEL\Documents\Miguel Music Assistant Exports`
 
-## Para recompilar
+## Para recompilar e instalar
 
 ```powershell
 cmake --build build --config Release --parallel 4
+Copy-Item "build\MiguelMusicAssistant_artefacts\Release\Standalone\Miguel Music Assistant.exe" `
+  "$env:LOCALAPPDATA\Programs\Miguel Music Assistant\" -Force
 ```
-
-Después, copiar el ejecutable de:
-
-`build\MiguelMusicAssistant_artefacts\Release\Standalone\Miguel Music Assistant.exe`
-
-a la carpeta de instalación indicada arriba.
 
 ## Próxima sesión
 
-1. Abrir la aplicación y probar cada pestaña.
-2. Verificar audio de las ocho pistas y el Piano Bronco.
-3. Probar grabación y exportación de loops.
-4. Ajustar diseño o procesamiento según los resultados.
+1. Recompilar, copiar el `.exe` e invalidar que el mojibake desaparece en todas las pestañas.
+2. Unificar fondos de contenido al tema carbón (`MiguelLookAndFeel`) en lugar de colores planos por pestaña.
+3. Completar layouts responsivos (FlexBox/Grid) en Acordes, Samples y Generador.
+4. Reemplazar caracteres corruptos en headers por Unicode correcto (▼, •, etc.).
+5. Validar layouts en 960×640, 1280×800 y 1920×1200.
+
+## Archivos nuevos de esta iteración
+
+- `Source/MiguelLookAndFeel.h/.cpp`
+- `Source/PrecisionRotarySlider.h/.cpp`
+- `Source/GraphicEqDisplay.h/.cpp`
+- `Source/ImportedSampleList.h/.cpp`
+- `Source/PianoRollView.h/.cpp`
+- `Source/MixAnalyzerComponent.h/.cpp`

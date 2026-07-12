@@ -1,15 +1,15 @@
 #pragma once
 
+#include "GraphicEqDisplay.h"
+#include "ImportedSampleList.h"
+#include "MiguelLookAndFeel.h"
+#include "MixAnalyzerComponent.h"
 #include "MusicGenerator.h"
+#include "PianoRollView.h"
 #include "PluginProcessor.h"
+#include "PrecisionRotarySlider.h"
 
 #include <juce_audio_utils/juce_audio_utils.h>
-
-class VioletLookAndFeel final : public juce::LookAndFeel_V4
-{
-public:
-    VioletLookAndFeel();
-};
 
 class SampleWaveform final : public juce::Component,
                              private juce::ChangeListener
@@ -47,7 +47,6 @@ private:
 class MiguelMusicAssistantAudioProcessorEditor final
     : public juce::AudioProcessorEditor,
       private juce::Timer,
-      private juce::FileBrowserListener,
       private juce::MidiKeyboardStateListener
 {
 public:
@@ -62,7 +61,7 @@ private:
     void timerCallback() override;
     GenerationSettings currentSettings() const;
     void exportMidi();
-    void chooseSampleFolder();
+    void chooseSampleFiles();
     void updateSelectedSample(const juce::File&);
     void analyseSelectedSamplePitch();
     void updateTunerDisplay();
@@ -84,13 +83,9 @@ private:
         juce::MidiKeyboardState*, int, int midiNote, float velocity) override;
     void handleNoteOff(
         juce::MidiKeyboardState*, int, int midiNote, float velocity) override;
-    void selectionChanged() override;
-    void fileClicked(const juce::File&, const juce::MouseEvent&) override;
-    void fileDoubleClicked(const juce::File&) override;
-    void browserRootChanged(const juce::File&) override {}
 
     MiguelMusicAssistantAudioProcessor& processor;
-    VioletLookAndFeel violetLookAndFeel;
+    MiguelLookAndFeel miguelLookAndFeel;
 
     juce::TabbedComponent tabs{ juce::TabbedButtonBar::TabsAtTop };
     juce::Component generatorPage;
@@ -115,19 +110,16 @@ private:
     juce::TextButton previewMidiButton{ "Escuchar" };
     juce::TextButton stopPreviewButton{ "Detener" };
     juce::Label generatorStatus;
+    PianoRollView generatorPianoRoll;
 
     juce::Label levelTitle;
     juce::Label levelReadout;
     juce::Label mixSuggestion;
+    MixAnalyzerComponent mixAnalyzer;
 
-    juce::TimeSliceThread sampleThread{ "Explorador de samples" };
-    juce::WildcardFileFilter sampleFilter{
-        "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg",
-        "*", "Archivos de audio"
-    };
-    juce::DirectoryContentsList sampleList{ &sampleFilter, sampleThread };
-    juce::FileTreeComponent sampleTree{ sampleList };
-    juce::TextButton folderButton{ "Elegir carpeta de samples..." };
+    ImportedSampleList importedSampleList;
+    juce::TextButton folderButton{ "Agregar samples..." };
+    juce::TextButton removeSampleButton{ "Quitar seleccionado" };
     juce::Label folderLabel;
     SampleWaveform sampleWaveform;
     juce::TextButton samplePlayButton{ "Escuchar" };
@@ -137,9 +129,9 @@ private:
     juce::Label tunerTitle;
     juce::Label tunerReadout;
     TunerNeedle tunerNeedle;
-    juce::Slider pitchShiftKnob;
+    PrecisionRotarySlider pitchShiftKnob;
     juce::Label pitchShiftLabel;
-    juce::Slider broncoMaxKnob;
+    PrecisionRotarySlider broncoMaxKnob;
     juce::Label broncoMaxLabel;
     juce::TextButton analysePitchButton{ "Analizar tono" };
     juce::TextButton auditionTunedButton{ "Escuchar ajustado" };
@@ -190,10 +182,14 @@ private:
     juce::TextButton openDrumLibraryButton{ "Abrir biblioteca" };
     std::array<juce::TextButton, GrooveEngine::channelCount>
         rhythmLoadButtons;
+    std::array<juce::TextButton, GrooveEngine::channelCount>
+        rhythmEqButtons;
     std::array<juce::Label, GrooveEngine::channelCount> rhythmChannelLabels;
     std::array<juce::Slider, GrooveEngine::channelCount> rhythmGainSliders;
     std::array<std::array<juce::TextButton, GrooveEngine::stepCount>,
                GrooveEngine::channelCount> rhythmSteps;
+    juce::Viewport rhythmGridViewport;
+    juce::Component rhythmGridContent;
     int previousPlayheadStep = -1;
 
     juce::Label pianoTitle;
@@ -217,15 +213,16 @@ private:
     juce::Label eqSectionLabel;
     juce::Label inputEqLabel;
     juce::Label outputEqLabel;
+    GraphicEqDisplay graphicEqDisplay;
     juce::TextButton inputEqFoldButton{ "▼ EQ de entrada" };
     juce::TextButton outputEqFoldButton{ "▼ EQ de salida" };
     std::array<juce::Slider, SectionEq::bandCount> inputEqSliders;
     std::array<juce::Slider, SectionEq::bandCount> outputEqSliders;
     std::array<juce::Label, SectionEq::bandCount> inputEqBandLabels;
     std::array<juce::Label, SectionEq::bandCount> outputEqBandLabels;
-    juce::Slider sectionVolumeKnob;
+    PrecisionRotarySlider sectionVolumeKnob;
     juce::Label sectionVolumeLabel;
-    juce::Slider sectionBroncoKnob;
+    PrecisionRotarySlider sectionBroncoKnob;
     juce::Label sectionBroncoLabel;
     juce::TextButton resetEqButton{ "Restablecer EQ" };
     bool rhythmExpanded = true;

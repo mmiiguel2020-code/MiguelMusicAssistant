@@ -13,7 +13,8 @@ class GrooveEngine
 {
 public:
     static constexpr int channelCount = 8;
-    static constexpr int stepCount = 32;
+    static constexpr int stepCount = 256;
+    static constexpr int trackEqBandCount = 3;
 
     void prepare(double sampleRate);
     void process(juce::AudioBuffer<float>& output);
@@ -28,6 +29,11 @@ public:
     double getBpm() const { return bpm.load(); }
     void setLoopLength(int steps);
     int getLoopLength() const { return loopLength.load(); }
+    void setGridResolution(int denominator);
+    int getGridResolution() const { return gridResolution.load(); }
+    int getStepsPerBeat() const { return stepsPerBeat.load(); }
+    void setTrackEqGain(int channel, int band, float decibels);
+    float getTrackEqGain(int channel, int band) const;
     void start();
     void stop();
     bool isPlaying() const { return playing.load(); }
@@ -47,12 +53,20 @@ private:
         0.85f, 0.85f, 0.85f, 0.85f, 0.85f, 0.85f, 0.85f, 0.85f
     };
     std::array<Voice, channelCount> voices;
+    std::array<std::array<std::array<juce::IIRFilter, trackEqBandCount>, 2>,
+               channelCount> trackEqFilters;
+    std::array<std::array<float, trackEqBandCount>, channelCount>
+        trackEqGains{};
     std::atomic<double> bpm{ 120.0 };
     std::atomic<int> loopLength{ 32 };
+    std::atomic<int> gridResolution{ 8 };
+    std::atomic<int> stepsPerBeat{ 2 };
     std::atomic<bool> playing{ false };
     std::atomic<int> currentStep{ -1 };
     double hostSampleRate = 44100.0;
     double samplesUntilNextStep = 0.0;
+
+    void updateTrackEqLocked(int channel);
 };
 
 class BroncoPianoEngine
