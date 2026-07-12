@@ -60,7 +60,7 @@ void TunerNeedle::setReading(double centsToUse,
 void TunerNeedle::clear()
 {
     hasReading = false;
-    note = "—";
+    note = "-";
     frequency = 0.0;
     cents = 0.0;
     repaint();
@@ -114,7 +114,7 @@ void TunerNeedle::paint(juce::Graphics& graphics)
                       juce::Justification::centred);
     graphics.setFont(juce::FontOptions(12.0f));
     const auto detail = hasReading
-        ? juce::String(frequency, 2) + " Hz  ·  "
+        ? juce::String(frequency, 2) + " Hz  /  "
             + juce::String(cents, 1) + " cents"
         : "Sin lectura";
     graphics.drawText(detail, 8, 31, getWidth() - 16, 20,
@@ -425,7 +425,7 @@ public:
         graphics.fillAll(MiguelColours::panelRaised());
         graphics.setColour(MiguelColours::text());
         graphics.setFont(juce::FontOptions(15.0f, juce::Font::bold));
-        graphics.drawText("EQ · Pista " + juce::String(channel + 1),
+        graphics.drawText("EQ / Pista " + juce::String(channel + 1),
                           12, 7, getWidth() - 24, 22,
                           juce::Justification::centredLeft);
         static const juce::StringArray names{ "LOW", "MID", "HIGH" };
@@ -453,6 +453,12 @@ private:
 void configureLabel(juce::Label& label, const juce::String& text)
 {
     label.setText(text, juce::dontSendNotification);
+    label.setColour(juce::Label::textColourId, MiguelColours::text());
+}
+
+juce::String foldButtonText(bool expanded, const juce::String& label)
+{
+    return (expanded ? "[v] " : "[>] ") + label;
 }
 }
 
@@ -468,6 +474,8 @@ MiguelMusicAssistantAudioProcessorEditor(
 
     addAndMakeVisible(tabs);
     tabs.setTabBarDepth(38);
+    tabs.setColour(juce::TabbedComponent::backgroundColourId,
+                   MiguelColours::background());
     tabs.addTab("Generador", MiguelColours::cyan(), &generatorPage, false);
     tabs.addTab("Mezcla", MiguelColours::green(), &mixPage, false);
     tabs.addTab("Samples", MiguelColours::orange(), &libraryPage, false);
@@ -478,7 +486,8 @@ MiguelMusicAssistantAudioProcessorEditor(
     tabs.addTab("EQ 7 Bandas", MiguelColours::yellow(),
                 &eqPage, false);
 
-    for (auto* child : { static_cast<juce::Component*>(&keyBox),
+    for (auto* child : { static_cast<juce::Component*>(&generatorTitle),
+                         static_cast<juce::Component*>(&keyBox),
                          static_cast<juce::Component*>(&modeBox),
                          static_cast<juce::Component*>(&barsBox),
                          static_cast<juce::Component*>(&bpmSlider),
@@ -505,6 +514,8 @@ MiguelMusicAssistantAudioProcessorEditor(
     barsBox.setSelectedId(1);
     configureSlider(bpmSlider, 40.0, 240.0, 1.0, 120.0, " BPM");
     configureSlider(humanizeSlider, 0.0, 100.0, 1.0, 8.0, " %");
+    configureLabel(generatorTitle, "Generador MIDI");
+    generatorTitle.setFont(juce::FontOptions(24.0f, juce::Font::bold));
     configureLabel(keyLabel, "Tonalidad");
     configureLabel(modeLabel, "Escala");
     configureLabel(barsLabel, "Compases");
@@ -548,6 +559,7 @@ MiguelMusicAssistantAudioProcessorEditor(
                    "Reproduce audio a través del plugin para recibir sugerencias.");
     mixSuggestion.setJustificationType(juce::Justification::topLeft);
 
+    libraryPage.addAndMakeVisible(libraryTitle);
     libraryPage.addAndMakeVisible(folderButton);
     libraryPage.addAndMakeVisible(removeSampleButton);
     libraryPage.addAndMakeVisible(folderLabel);
@@ -567,6 +579,8 @@ MiguelMusicAssistantAudioProcessorEditor(
     libraryPage.addAndMakeVisible(auditionTunedButton);
     libraryPage.addAndMakeVisible(exportTunedButton);
     libraryPage.addAndMakeVisible(importedSampleList);
+    configureLabel(libraryTitle, "Biblioteca de Samples");
+    libraryTitle.setFont(juce::FontOptions(24.0f, juce::Font::bold));
     configureLabel(folderLabel, "0 samples importados");
     configureLabel(sampleInfo, "Selecciona un archivo; doble clic para escucharlo.");
     configureLabel(tunerTitle, "Afinador de samples");
@@ -660,11 +674,11 @@ MiguelMusicAssistantAudioProcessorEditor(
              static_cast<juce::Component*>(&bajoquintoStatus) })
         bajoquintoPage.addAndMakeVisible(child);
 
-    configureLabel(bajoquintoTitle, "Creador de Acordes — Bajoquinto");
+    configureLabel(bajoquintoTitle, "Creador de Acordes - Bajoquinto");
     bajoquintoTitle.setFont(juce::FontOptions(25.0f, juce::Font::bold));
     configureLabel(
         bajoquintoDescription,
-        "Síntesis desde notas monofónicas · 24 acordes cromáticos · "
+        "Síntesis desde notas monofónicas / 24 acordes cromáticos / "
         "voicings normal y bronco");
     configureLabel(bajoquintoStyleLabel, "Estilo");
     configureLabel(chordRootLabel, "Tónica");
@@ -744,14 +758,14 @@ MiguelMusicAssistantAudioProcessorEditor(
     configureLabel(studioTitle, "Estudio de Ritmos y Piano Bajo Sexto Bronco");
     studioTitle.setFont(juce::FontOptions(23.0f, juce::Font::bold));
     configureLabel(rhythmTitle,
-                   "Step sequencer · 8 pistas · resolución hasta 1/64");
+                   "Step sequencer / 8 pistas / resolución hasta 1/64");
     rhythmTitle.setFont(juce::FontOptions(16.0f, juce::Font::bold));
     configureLabel(rhythmBpmLabel, "Tempo");
     configureSlider(rhythmBpmSlider, 40.0, 240.0, 1.0, 120.0, " BPM");
     configureLabel(loopLengthLabel, "Loop");
     loopLengthBox.addItemList(
-        { "1/4 · 16 pasos", "1/8 · 32 pasos", "1/16 · 64 pasos",
-          "1/32 · 128 pasos", "1/64 · 256 pasos" }, 1);
+        { "1/4 - 16 pasos", "1/8 - 32 pasos", "1/16 - 64 pasos",
+          "1/32 - 128 pasos", "1/64 - 256 pasos" }, 1);
     loopLengthBox.setSelectedId(2);
     configureLabel(exportBarsLabel, "Exportar");
     exportBarsBox.addItemList({ "1 compás", "2 compases",
@@ -861,7 +875,7 @@ MiguelMusicAssistantAudioProcessorEditor(
     }
 
     configureLabel(pianoTitle,
-                   "Piano Bajo Sexto Bronco · notas individuales");
+                   "Piano Bajo Sexto Bronco / notas individuales");
     pianoTitle.setFont(juce::FontOptions(16.0f, juce::Font::bold));
     configureLabel(pianoStatus, "Preparando biblioteca del piano...");
     pianoKeyboard.setAvailableRange(40, 76);
@@ -889,7 +903,7 @@ MiguelMusicAssistantAudioProcessorEditor(
         piano.stopRecording();
         piano.stopPlayback();
         pianoStatus.setText(
-            "Grabación detenida · "
+            "Grabación detenida / "
                 + juce::String(piano.getRecordedNoteCount()) + " notas",
             juce::dontSendNotification);
     };
@@ -904,8 +918,7 @@ MiguelMusicAssistantAudioProcessorEditor(
     {
         rhythmExpanded = !rhythmExpanded;
         rhythmFoldButton.setButtonText(
-            rhythmExpanded ? "▼ Ritmos / Piano Roll"
-                           : "▶ Ritmos / Piano Roll");
+            foldButtonText(rhythmExpanded, "Ritmos / Piano Roll"));
         updateFoldVisibility();
         resized();
     };
@@ -913,8 +926,7 @@ MiguelMusicAssistantAudioProcessorEditor(
     {
         pianoExpanded = !pianoExpanded;
         pianoFoldButton.setButtonText(
-            pianoExpanded ? "▼ Piano Bajo Sexto Bronco"
-                          : "▶ Piano Bajo Sexto Bronco");
+            foldButtonText(pianoExpanded, "Piano Bajo Sexto Bronco"));
         updateFoldVisibility();
         resized();
     };
@@ -938,9 +950,9 @@ MiguelMusicAssistantAudioProcessorEditor(
     eqSectionBox.addItemList(
         { "Generador", "Samples", "Acordes", "Ritmos", "Piano" }, 1);
     eqSectionBox.setSelectedId(1);
-    configureLabel(inputEqLabel, "EQ DE ENTRADA · 7 BANDAS");
+    configureLabel(inputEqLabel, "EQ DE ENTRADA / 7 BANDAS");
     inputEqLabel.setFont(juce::FontOptions(17.0f, juce::Font::bold));
-    configureLabel(outputEqLabel, "EQ DE SALIDA · 7 BANDAS");
+    configureLabel(outputEqLabel, "EQ DE SALIDA / 7 BANDAS");
     outputEqLabel.setFont(juce::FontOptions(17.0f, juce::Font::bold));
     configureLabel(sectionVolumeLabel, "Volumen de la sección");
     sectionVolumeLabel.setJustificationType(juce::Justification::centred);
@@ -1048,7 +1060,7 @@ MiguelMusicAssistantAudioProcessorEditor(
         inputEqExpanded = !inputEqExpanded;
         graphicEqDisplay.setActiveStage(false);
         inputEqFoldButton.setButtonText(
-            inputEqExpanded ? "▼ EQ de entrada" : "▶ EQ de entrada");
+            foldButtonText(inputEqExpanded, "EQ de entrada"));
         updateFoldVisibility();
         resized();
     };
@@ -1057,7 +1069,7 @@ MiguelMusicAssistantAudioProcessorEditor(
         outputEqExpanded = !outputEqExpanded;
         graphicEqDisplay.setActiveStage(true);
         outputEqFoldButton.setButtonText(
-            outputEqExpanded ? "▼ EQ de salida" : "▶ EQ de salida");
+            foldButtonText(outputEqExpanded, "EQ de salida"));
         updateFoldVisibility();
         resized();
     };
@@ -1099,6 +1111,8 @@ void MiguelMusicAssistantAudioProcessorEditor::resized()
     tabs.setBounds(getLocalBounds().reduced(8));
 
     auto generator = generatorPage.getLocalBounds().reduced(24);
+    generatorTitle.setBounds(generator.removeFromTop(44));
+    generator.removeFromTop(8);
     auto generatorRow = generator.removeFromTop(40);
     juce::FlexBox firstGeneratorRow;
     firstGeneratorRow.flexDirection = juce::FlexBox::Direction::row;
@@ -1161,6 +1175,8 @@ void MiguelMusicAssistantAudioProcessorEditor::resized()
     mixSuggestion.setBounds(suggestionArea);
 
     auto library = libraryPage.getLocalBounds().reduced(16);
+    libraryTitle.setBounds(library.removeFromTop(40));
+    library.removeFromTop(6);
     auto libraryTop = library.removeFromTop(42);
     folderButton.setBounds(libraryTop.removeFromLeft(170).reduced(3));
     removeSampleButton.setBounds(libraryTop.removeFromLeft(170).reduced(3));
@@ -1197,32 +1213,45 @@ void MiguelMusicAssistantAudioProcessorEditor::resized()
     auto bajoquinto = bajoquintoPage.getLocalBounds().reduced(28);
     bajoquintoTitle.setBounds(bajoquinto.removeFromTop(42));
     bajoquintoDescription.setBounds(bajoquinto.removeFromTop(30));
-    bajoquinto.removeFromTop(18);
+    bajoquinto.removeFromTop(12);
 
-    auto row = bajoquinto.removeFromTop(42);
+    const auto useWideBajoquinto = bajoquinto.getWidth() > 920;
+    auto controlsArea = useWideBajoquinto
+        ? bajoquinto.removeFromLeft(bajoquinto.getWidth() / 2 - 10)
+        : bajoquinto;
+    auto statusArea = bajoquinto;
+
+    auto row = controlsArea.removeFromTop(42);
     bajoquintoStyleLabel.setBounds(row.removeFromLeft(75));
     bajoquintoStyleBox.setBounds(row.removeFromLeft(160).reduced(3));
     chordRootLabel.setBounds(row.removeFromLeft(75));
     chordRootBox.setBounds(row.removeFromLeft(140).reduced(3));
     chordQualityLabel.setBounds(row.removeFromLeft(60));
     chordQualityBox.setBounds(row.removeFromLeft(140).reduced(3));
-    bajoquinto.removeFromTop(8);
+    controlsArea.removeFromTop(8);
 
-    row = bajoquinto.removeFromTop(42);
+    row = controlsArea.removeFromTop(42);
     chordVoicingLabel.setBounds(row.removeFromLeft(75));
     chordVoicingBox.setBounds(row.removeFromLeft(250).reduced(3));
-    bajoquinto.removeFromTop(18);
+    controlsArea.removeFromTop(12);
 
-    row = bajoquinto.removeFromTop(48);
-    generateChordsButton.setBounds(row.removeFromLeft(175).reduced(3));
-    previewChordButton.setBounds(row.removeFromLeft(145).reduced(3));
-    stopChordButton.setBounds(row.removeFromLeft(85).reduced(3));
-    openToneInputButton.setBounds(row.removeFromLeft(165).reduced(3));
-    openChordsButton.setBounds(row.removeFromLeft(135).reduced(3));
-    bajoquinto.removeFromTop(8);
-    toneInputLabel.setBounds(bajoquinto.removeFromTop(30));
-    bajoquinto.removeFromTop(8);
-    bajoquintoStatus.setBounds(bajoquinto);
+    row = controlsArea.removeFromTop(48);
+    juce::FlexBox bajoquintoActions;
+    bajoquintoActions.flexDirection = juce::FlexBox::Direction::row;
+    bajoquintoActions.items = {
+        juce::FlexItem(generateChordsButton).withFlex(1.0f).withMargin(3.0f),
+        juce::FlexItem(previewChordButton).withFlex(1.0f).withMargin(3.0f),
+        juce::FlexItem(stopChordButton).withFlex(0.7f).withMargin(3.0f),
+        juce::FlexItem(openToneInputButton).withFlex(1.1f).withMargin(3.0f),
+        juce::FlexItem(openChordsButton).withFlex(0.9f).withMargin(3.0f)
+    };
+    bajoquintoActions.performLayout(row.toFloat());
+    controlsArea.removeFromTop(8);
+    toneInputLabel.setBounds(controlsArea.removeFromTop(30));
+
+    if (!useWideBajoquinto)
+        statusArea = bajoquinto;
+    bajoquintoStatus.setBounds(statusArea.reduced(2));
 
     auto studio = studioPage.getLocalBounds().reduced(16);
     studioTitle.setBounds(studio.removeFromTop(34));
@@ -1392,7 +1421,7 @@ void MiguelMusicAssistantAudioProcessorEditor::updateSelectedSample(
     tunerNeedle.clear();
     sampleWaveform.setFile(file);
     const auto sizeMb = static_cast<double>(file.getSize()) / (1024.0 * 1024.0);
-    sampleInfo.setText(file.getFileName() + "  •  "
+    sampleInfo.setText(file.getFileName() + "  /  "
         + juce::String(sizeMb, 1) + " MB",
         juce::dontSendNotification);
     if (!processor.loadSample(file))
@@ -1464,7 +1493,7 @@ void MiguelMusicAssistantAudioProcessorEditor::updateTunerDisplay()
 
     tunerNeedle.setReading(cents, note, frequency);
     tunerReadout.setText(
-        note + " · " + juce::String(frequency, 2) + " Hz · "
+        note + " / " + juce::String(frequency, 2) + " Hz / "
             + juce::String(cents, 1) + " cents (" + direction + ")\n"
             + "Bronco Max: "
             + juce::String(static_cast<int>(broncoMaxKnob.getValue())) + "%",
@@ -1605,13 +1634,13 @@ void MiguelMusicAssistantAudioProcessorEditor::updateBajoquintoStatus()
     const auto selected = selectedBajoquintoChord();
     bajoquintoStatus.setText(
         "WAV monofónicos de entrada: " + juce::String(inputCount)
-            + " · Acordes disponibles: " + juce::String(count) + "/24\n"
+            + " / Acordes disponibles: " + juce::String(count) + "/24\n"
             + "Selección: " + chordRootBox.getText() + " "
-            + chordQualityBox.getText() + " · "
+            + chordQualityBox.getText() + " / "
             + chordVoicingBox.getText() + "\n"
             + (selected.existsAsFile()
                 ? "Listo para escuchar: " + selected.getFileName()
-                : "Esta variante todavía no existe. Pulsa «Generar 24 acordes»."),
+                : "Esta variante todavía no existe. Pulsa \"Generar 24 acordes\"."),
         juce::dontSendNotification);
 }
 
@@ -2071,15 +2100,15 @@ void MiguelMusicAssistantAudioProcessorEditor::timerCallback()
 
     juce::StringArray suggestions;
     if (processor.hasClipped() || peak > -0.3f)
-        suggestions.add("• Baja la ganancia: se detectaron picos muy cercanos a 0 dBFS.");
+        suggestions.add("- Baja la ganancia: se detectaron picos muy cercanos a 0 dBFS.");
     if (rms > -8.0f)
-        suggestions.add("• La señal tiene un nivel RMS alto; revisa limitación o compresión.");
+        suggestions.add("- La señal tiene un nivel RMS alto; revisa limitación o compresión.");
     if (peak - rms > 18.0f)
-        suggestions.add("• Hay mucha diferencia entre pico y RMS; una compresión suave podría ayudar.");
+        suggestions.add("- Hay mucha diferencia entre pico y RMS; una compresión suave podría ayudar.");
     if (correlation < 0.0f)
-        suggestions.add("• Posible problema de fase: verifica la mezcla en mono.");
+        suggestions.add("- Posible problema de fase: verifica la mezcla en mono.");
     if (suggestions.isEmpty())
-        suggestions.add("• Los niveles básicos se encuentran en un rango razonable.");
+        suggestions.add("- Los niveles básicos se encuentran en un rango razonable.");
     mixSuggestion.setText(suggestions.joinIntoString("\n"),
                           juce::dontSendNotification);
 

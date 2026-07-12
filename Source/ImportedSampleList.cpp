@@ -92,7 +92,7 @@ void ImportedSampleList::paintOverChildren(juce::Graphics& graphics)
         graphics.setColour(MiguelColours::textMuted());
         graphics.setFont(juce::FontOptions(14.0f));
         graphics.drawFittedText(
-            "Arrastra archivos de audio aquí o usa «Agregar samples...»",
+            "Arrastra archivos de audio aquí o usa \"Agregar samples...\"",
             getLocalBounds().reduced(24), juce::Justification::centred, 2);
     }
 }

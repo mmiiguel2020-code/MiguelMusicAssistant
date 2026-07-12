@@ -40,8 +40,34 @@ public:
 private:
     double cents = 0.0;
     double frequency = 0.0;
-    juce::String note{ "—" };
+    juce::String note{ "-" };
     bool hasReading = false;
+};
+
+class TabPagePanel final : public juce::Component
+{
+public:
+    explicit TabPagePanel(juce::Colour accentColourToUse = MiguelColours::cyan())
+        : accentColour(accentColourToUse)
+    {
+        setOpaque(true);
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        const auto bounds = getLocalBounds().toFloat();
+        juce::ColourGradient background(
+            MiguelColours::panelRaised(), bounds.getCentreX(), bounds.getY(),
+            MiguelColours::panel(), bounds.getCentreX(), bounds.getBottom(),
+            false);
+        g.setGradientFill(background);
+        g.fillAll();
+        g.setColour(accentColour);
+        g.fillRect(bounds.getX(), bounds.getY(), bounds.getWidth(), 2.0f);
+    }
+
+private:
+    juce::Colour accentColour;
 };
 
 class MiguelMusicAssistantAudioProcessorEditor final
@@ -88,18 +114,19 @@ private:
     MiguelLookAndFeel miguelLookAndFeel;
 
     juce::TabbedComponent tabs{ juce::TabbedButtonBar::TabsAtTop };
-    juce::Component generatorPage;
-    juce::Component mixPage;
-    juce::Component libraryPage;
-    juce::Component bajoquintoPage;
-    juce::Component studioPage;
-    juce::Component eqPage;
+    TabPagePanel generatorPage{ MiguelColours::cyan() };
+    TabPagePanel mixPage{ MiguelColours::green() };
+    TabPagePanel libraryPage{ MiguelColours::orange() };
+    TabPagePanel bajoquintoPage{ MiguelColours::purple() };
+    TabPagePanel studioPage{ MiguelColours::pink() };
+    TabPagePanel eqPage{ MiguelColours::yellow() };
 
     juce::ComboBox keyBox;
     juce::ComboBox modeBox;
     juce::ComboBox barsBox;
     juce::Slider bpmSlider;
     juce::Slider humanizeSlider;
+    juce::Label generatorTitle;
     juce::Label keyLabel;
     juce::Label modeLabel;
     juce::Label barsLabel;
@@ -117,6 +144,7 @@ private:
     juce::Label mixSuggestion;
     MixAnalyzerComponent mixAnalyzer;
 
+    juce::Label libraryTitle;
     ImportedSampleList importedSampleList;
     juce::TextButton folderButton{ "Agregar samples..." };
     juce::TextButton removeSampleButton{ "Quitar seleccionado" };
@@ -166,7 +194,7 @@ private:
 
     juce::Label studioTitle;
     juce::Label rhythmTitle;
-    juce::TextButton rhythmFoldButton{ "▼ Ritmos / Piano Roll" };
+    juce::TextButton rhythmFoldButton{ "[v] Ritmos / Piano Roll" };
     juce::Slider rhythmBpmSlider;
     juce::Label rhythmBpmLabel;
     juce::ComboBox loopLengthBox;
@@ -193,7 +221,7 @@ private:
     int previousPlayheadStep = -1;
 
     juce::Label pianoTitle;
-    juce::TextButton pianoFoldButton{ "▼ Piano Bajo Sexto Bronco" };
+    juce::TextButton pianoFoldButton{ "[v] Piano Bajo Sexto Bronco" };
     juce::MidiKeyboardState pianoKeyboardState;
     juce::MidiKeyboardComponent pianoKeyboard{
         pianoKeyboardState,
@@ -214,8 +242,8 @@ private:
     juce::Label inputEqLabel;
     juce::Label outputEqLabel;
     GraphicEqDisplay graphicEqDisplay;
-    juce::TextButton inputEqFoldButton{ "▼ EQ de entrada" };
-    juce::TextButton outputEqFoldButton{ "▼ EQ de salida" };
+    juce::TextButton inputEqFoldButton{ "[v] EQ de entrada" };
+    juce::TextButton outputEqFoldButton{ "[v] EQ de salida" };
     std::array<juce::Slider, SectionEq::bandCount> inputEqSliders;
     std::array<juce::Slider, SectionEq::bandCount> outputEqSliders;
     std::array<juce::Label, SectionEq::bandCount> inputEqBandLabels;
