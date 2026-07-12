@@ -36,7 +36,12 @@ public:
 
     float getRmsDb() const { return rmsDb.load(); }
     float getPeakDb() const { return peakDb.load(); }
+    float getLeftRmsDb() const { return leftRmsDb.load(); }
+    float getRightRmsDb() const { return rightRmsDb.load(); }
+    float getLeftPeakDb() const { return leftPeakDb.load(); }
+    float getRightPeakDb() const { return rightPeakDb.load(); }
     float getStereoCorrelation() const { return stereoCorrelation.load(); }
+    int popAnalyzerSamples(float* destination, int maximumSamples);
     bool hasClipped() { return clipped.exchange(false); }
     bool loadSample(const juce::File&,
                     AudioSection section = AudioSection::samples);
@@ -45,6 +50,10 @@ public:
     bool isSamplePlaying() const { return sampleTransport.isPlaying(); }
     void startMidiPreview(const juce::MidiFile&, double bpm);
     bool isMidiPreviewPlaying() const { return midiPreviewPlaying.load(); }
+    double getMidiPreviewProgress() const
+    {
+        return midiPreviewProgress.load();
+    }
     GrooveEngine& getGrooveEngine() { return grooveEngine; }
     BroncoPianoEngine& getPianoEngine() { return pianoEngine; }
     SectionEqBank& getSectionEqBank() { return sectionEqBank; }
@@ -54,8 +63,15 @@ private:
 
     std::atomic<float> rmsDb{ -100.0f };
     std::atomic<float> peakDb{ -100.0f };
+    std::atomic<float> leftRmsDb{ -100.0f };
+    std::atomic<float> rightRmsDb{ -100.0f };
+    std::atomic<float> leftPeakDb{ -100.0f };
+    std::atomic<float> rightPeakDb{ -100.0f };
     std::atomic<float> stereoCorrelation{ 1.0f };
     std::atomic<bool> clipped{ false };
+    static constexpr int analyzerBufferSize = 16384;
+    std::array<float, analyzerBufferSize> analyzerBuffer{};
+    juce::AbstractFifo analyzerFifo{ analyzerBufferSize };
 
     juce::AudioFormatManager formatManager;
     std::unique_ptr<juce::AudioFormatReaderSource> sampleReader;
@@ -68,8 +84,10 @@ private:
     juce::MidiMessageSequence previewSequence;
     juce::CriticalSection previewLock;
     std::atomic<bool> midiPreviewPlaying{ false };
+    std::atomic<double> midiPreviewProgress{ 0.0 };
     int nextPreviewEvent = 0;
     juce::int64 previewSamplePosition = 0;
+    juce::int64 previewTotalSamples = 1;
     double activeSampleRate = 44100.0;
     double previewTempo = 120.0;
     GrooveEngine grooveEngine;

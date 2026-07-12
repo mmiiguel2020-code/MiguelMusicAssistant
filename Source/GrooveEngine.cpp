@@ -72,6 +72,8 @@ void GrooveEngine::prepare(double sampleRate)
     currentStep.store(-1);
     for (auto& voice : voices)
         voice.position = -1.0;
+    for (int channel = 0; channel < channelCount; ++channel)
+        updateTrackEqLocked(channel);
 }
 
 void GrooveEngine::process(juce::AudioBuffer<float>& output)
@@ -85,7 +87,7 @@ void GrooveEngine::process(juce::AudioBuffer<float>& output)
     const auto channels = output.getNumChannels();
     const auto numSamples = output.getNumSamples();
     const auto stepLength = hostSampleRate * 60.0
-        / (juce::jmax(30.0, bpm.load()) * 4.0);
+        / (juce::jmax(30.0, bpm.load()) * stepsPerBeat.load());
 
     for (int frame = 0; frame < numSamples; ++frame)
     {
@@ -98,7 +100,13 @@ void GrooveEngine::process(juce::AudioBuffer<float>& output)
                 if (pattern[static_cast<size_t>(channel)]
                            [static_cast<size_t>(step)]
                     && samples[static_cast<size_t>(channel)] != nullptr)
+                {
                     voices[static_cast<size_t>(channel)].position = 0.0;
+                    for (auto& outputChannel
+                         : trackEqFilters[static_cast<size_t>(channel)])
+                        for (auto& filter : outputChannel)
+                            filter.reset();
+                }
             samplesUntilNextStep += stepLength;
         }
 
@@ -111,10 +119,17 @@ void GrooveEngine::process(juce::AudioBuffer<float>& output)
                 continue;
 
             for (int channel = 0; channel < channels; ++channel)
-                output.addSample(
-                    channel, frame,
-                    interpolatedSample(*sample, channel, voice.position)
-                        * gains[static_cast<size_t>(source)]);
+            {
+                auto value = interpolatedSample(
+                    *sample, channel, voice.position);
+                auto& filters =
+                    trackEqFilters[static_cast<size_t>(source)]
+                                  [static_cast<size_t>(juce::jmin(channel, 1))];
+                for (auto& filter : filters)
+                    value = filter.processSingleSampleRaw(value);
+                output.addSample(channel, frame,
+                                 value * gains[static_cast<size_t>(source)]);
+            }
             voice.position += sample->sampleRate / hostSampleRate;
             if (voice.position >= sample->audio.getNumSamples())
                 voice.position = -1.0;
@@ -192,10 +207,64 @@ void GrooveEngine::setBpm(double newBpm)
 
 void GrooveEngine::setLoopLength(int steps)
 {
-    const auto valid = steps <= 8 ? 8 : steps <= 16 ? 16 : 32;
+    const auto valid = juce::jlimit(1, stepCount, steps);
     loopLength.store(valid);
     if (currentStep.load() >= valid)
         currentStep.store(-1);
+}
+
+void GrooveEngine::setGridResolution(int denominator)
+{
+    static constexpr std::array<int, 5> valid{ 4, 8, 16, 32, 64 };
+    auto selected = 16;
+    for (const auto value : valid)
+        if (std::abs(value - denominator) < std::abs(selected - denominator))
+            selected = value;
+    gridResolution.store(selected);
+    stepsPerBeat.store(selected / 4);
+    setLoopLength(selected * 4);
+}
+
+void GrooveEngine::setTrackEqGain(int channel, int band, float decibels)
+{
+    if (!juce::isPositiveAndBelow(channel, channelCount)
+        || !juce::isPositiveAndBelow(band, trackEqBandCount))
+        return;
+    const juce::ScopedLock scoped(lock);
+    trackEqGains[static_cast<size_t>(channel)][static_cast<size_t>(band)] =
+        juce::jlimit(-18.0f, 18.0f, decibels);
+    updateTrackEqLocked(channel);
+}
+
+float GrooveEngine::getTrackEqGain(int channel, int band) const
+{
+    if (!juce::isPositiveAndBelow(channel, channelCount)
+        || !juce::isPositiveAndBelow(band, trackEqBandCount))
+        return 0.0f;
+    const juce::ScopedLock scoped(lock);
+    return trackEqGains[static_cast<size_t>(channel)]
+                       [static_cast<size_t>(band)];
+}
+
+void GrooveEngine::updateTrackEqLocked(int channel)
+{
+    const auto& bandGains = trackEqGains[static_cast<size_t>(channel)];
+    const std::array<juce::IIRCoefficients, trackEqBandCount> coefficients{
+        juce::IIRCoefficients::makeLowShelf(
+            hostSampleRate, 140.0, 0.707,
+            juce::Decibels::decibelsToGain(bandGains[0])),
+        juce::IIRCoefficients::makePeakFilter(
+            hostSampleRate, 1000.0, 0.9,
+            juce::Decibels::decibelsToGain(bandGains[1])),
+        juce::IIRCoefficients::makeHighShelf(
+            hostSampleRate, 7000.0, 0.707,
+            juce::Decibels::decibelsToGain(bandGains[2]))
+    };
+    for (auto& outputChannel
+         : trackEqFilters[static_cast<size_t>(channel)])
+        for (int band = 0; band < trackEqBandCount; ++band)
+            outputChannel[static_cast<size_t>(band)].setCoefficients(
+                coefficients[static_cast<size_t>(band)]);
 }
 
 void GrooveEngine::start()
@@ -220,16 +289,19 @@ bool GrooveEngine::exportLoop(const juce::File& destination, int bars)
     std::array<std::shared_ptr<LoadedAudioSample>, channelCount> localSamples;
     std::array<std::array<bool, stepCount>, channelCount> localPattern{};
     std::array<float, channelCount> localGains{};
+    std::array<std::array<float, trackEqBandCount>, channelCount>
+        localTrackEqGains{};
     {
         const juce::ScopedLock scoped(lock);
         localSamples = samples;
         localPattern = pattern;
         localGains = gains;
+        localTrackEqGains = trackEqGains;
     }
 
     const auto stepLength = exportRate * 60.0
-        / (juce::jmax(30.0, bpm.load()) * 4.0);
-    const auto totalSteps = juce::jmax(1, bars) * 16;
+        / (juce::jmax(30.0, bpm.load()) * stepsPerBeat.load());
+    const auto totalSteps = juce::jmax(1, bars) * 4 * stepsPerBeat.load();
     auto maxTail = 0;
     for (const auto& sample : localSamples)
         if (sample != nullptr)
@@ -255,14 +327,39 @@ bool GrooveEngine::exportLoop(const juce::File& destination, int bars)
                 continue;
             const auto increment = sample->sampleRate / exportRate;
             auto position = 0.0;
+            std::array<std::array<juce::IIRFilter, trackEqBandCount>, 2>
+                exportFilters;
+            const auto& eqGains =
+                localTrackEqGains[static_cast<size_t>(channel)];
+            const std::array<juce::IIRCoefficients, trackEqBandCount>
+                coefficients{
+                    juce::IIRCoefficients::makeLowShelf(
+                        exportRate, 140.0, 0.707,
+                        juce::Decibels::decibelsToGain(eqGains[0])),
+                    juce::IIRCoefficients::makePeakFilter(
+                        exportRate, 1000.0, 0.9,
+                        juce::Decibels::decibelsToGain(eqGains[1])),
+                    juce::IIRCoefficients::makeHighShelf(
+                        exportRate, 7000.0, 0.707,
+                        juce::Decibels::decibelsToGain(eqGains[2]))
+                };
+            for (auto& outputChannel : exportFilters)
+                for (int band = 0; band < trackEqBandCount; ++band)
+                    outputChannel[static_cast<size_t>(band)].setCoefficients(
+                        coefficients[static_cast<size_t>(band)]);
             for (int frame = start; frame < totalLength
                  && position < sample->audio.getNumSamples(); ++frame)
             {
                 for (int out = 0; out < 2; ++out)
+                {
+                    auto value = interpolatedSample(*sample, out, position);
+                    for (auto& filter
+                         : exportFilters[static_cast<size_t>(out)])
+                        value = filter.processSingleSampleRaw(value);
                     result.addSample(
-                        out, frame,
-                        interpolatedSample(*sample, out, position)
+                        out, frame, value
                             * localGains[static_cast<size_t>(channel)]);
+                }
                 position += increment;
             }
         }

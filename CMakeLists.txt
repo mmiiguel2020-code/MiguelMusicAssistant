@@ -27,17 +27,33 @@ juce_add_plugin(MiguelMusicAssistant
 )
 
 target_sources(MiguelMusicAssistant PRIVATE
+    Source/GraphicEqDisplay.cpp
+    Source/GraphicEqDisplay.h
     Source/GrooveEngine.cpp
     Source/GrooveEngine.h
+    Source/ImportedSampleList.cpp
+    Source/ImportedSampleList.h
+    Source/MiguelLookAndFeel.cpp
+    Source/MiguelLookAndFeel.h
+    Source/MixAnalyzerComponent.cpp
+    Source/MixAnalyzerComponent.h
     Source/MusicGenerator.cpp
     Source/MusicGenerator.h
+    Source/PianoRollView.cpp
+    Source/PianoRollView.h
     Source/PluginEditor.cpp
     Source/PluginEditor.h
     Source/PluginProcessor.cpp
     Source/PluginProcessor.h
+    Source/PrecisionRotarySlider.cpp
+    Source/PrecisionRotarySlider.h
     Source/SectionEq.cpp
     Source/SectionEq.h
 )
+
+if(MSVC)
+    target_compile_options(MiguelMusicAssistant PRIVATE /utf-8)
+endif()
 
 target_compile_definitions(MiguelMusicAssistant PUBLIC
     JUCE_DISPLAY_SPLASH_SCREEN=0
