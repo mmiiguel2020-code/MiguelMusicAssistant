@@ -75,11 +75,18 @@ Copy-Item "build\MiguelMusicAssistant_artefacts\Release\Standalone\Miguel Music 
 
 ## Próxima sesión
 
-1. Recompilar, copiar el `.exe` e invalidar que el mojibake desaparece en todas las pestañas.
-2. Unificar fondos de contenido al tema carbón (`MiguelLookAndFeel`) en lugar de colores planos por pestaña.
-3. Completar layouts responsivos (FlexBox/Grid) en Acordes, Samples y Generador.
-4. Reemplazar caracteres corruptos en headers por Unicode correcto (▼, •, etc.).
-5. Validar layouts en 960×640, 1280×800 y 1920×1200.
+1. Validar que el mojibake desapareció y los fondos son carbón en todas las pestañas.
+2. Probar layouts en 960×640, 1280×800 y 1920×1200 (Acordes en 2 columnas si ancho > 920 px).
+3. Verificar VU, waveform, espectro, grid 1/64, EQ por pista e importación multiarchivo.
+4. Confirmar que fold buttons muestran `[v]` / `[>]` sin caracteres corruptos.
+
+## Cambios recientes (12/07/2026)
+
+- `TabPagePanel`: fondo carbón con gradiente y línea de acento por pestaña (reemplaza colores planos).
+- Caracteres Unicode problemáticos reemplazados (`•`, `·`, `▼`, `«»`) por ASCII seguro.
+- Layout responsivo en Acordes Bajoquinto (2 columnas en pantallas anchas).
+- Títulos en Generador y Samples; botones de Acordes con FlexBox.
+- Build Release recompilada e instalada en `AppData\Local\Programs\Miguel Music Assistant\`.
 
 ## Archivos nuevos de esta iteración
 
